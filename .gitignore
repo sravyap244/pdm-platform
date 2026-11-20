@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Data and outputs (generated, too big for Git)
+data/
+mlruns/
+*.log
+
+# Secrets: never upload
+.env
+
+# Editors and OS
+.vscode/
+.DS_Store
+Thumbs.db
