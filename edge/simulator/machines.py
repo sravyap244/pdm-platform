@@ -38,6 +38,32 @@ def healthy_reading(family):
     return reading
 
 
+class Machine:
+    """One real machine, e.g. pump_007 in Chennai, with its OWN normal."""
+
+    def __init__(self, equipment_id, family, plant_id, seed):
+        self.equipment_id = equipment_id
+        self.family = family
+        self.plant_id = plant_id
+        self.rng = random.Random(seed)          # its own random generator
+        # its own normal: each sensor shifted by up to about +/-4%
+        self.offset = {
+            sensor: self.rng.gauss(0, 0.04) * normal
+            for sensor, (normal, wobble) in SENSORS[family].items()
+        }
+
+    def read(self):
+        """One reading (one second) from THIS machine."""
+        reading = {}
+        for sensor, (normal, wobble) in SENSORS[self.family].items():
+            value = normal + self.offset[sensor] + self.rng.gauss(0, wobble)
+            reading[sensor] = round(value, 3)
+        return reading
+
+
 if __name__ == "__main__":
-    for family in SENSORS:
-        print(family, "->", healthy_reading(family))
+    chennai = Machine("pump_007", "pump", "chennai", seed=7)
+    shimla = Machine("pump_012", "pump", "shimla", seed=12)
+    for second in range(3):
+        print("chennai", chennai.read()["temperature"],
+              "| shimla", shimla.read()["temperature"])
