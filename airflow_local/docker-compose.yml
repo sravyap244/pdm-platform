@@ -13,7 +13,7 @@ services:
     container_name: pdm-airflow
     command: >
       bash -c "airflow db migrate &&
-      (airflow users create --username sravya --password pdm12345 --firstname Sravya --lastname P
+      (airflow users create --username sravya --password ${AIRFLOW_ADMIN_PASSWORD} --firstname Sravya --lastname P
       --role Admin --email sravya@example.com || true) &&
       (airflow scheduler &) && exec airflow webserver --debug"
     ports:
