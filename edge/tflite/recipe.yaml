@@ -1,0 +1,21 @@
+# Lesson 11.4: AWS IoT Greengrass v2 component recipe for the edge anomaly model (generated).
+# Deploy: upload the bundle to S3, create the component version, deploy to the thing group of the plant.
+# Rollback = deploy the previous component version (Greengrass keeps it).
+RecipeFormatVersion: "2020-01-25"
+ComponentName: com.pdm.edge.anomaly.pump
+ComponentVersion: "1.0.20261126T090653"
+ComponentDescription: "Edge anomaly scoring for pump (TFLite), alerts locally when the uplink is down"
+ComponentPublisher: pdm-ml-platform
+ComponentDependencies:
+  com.pdm.edge.collector:            # Module 2: the collector + disk buffer
+    VersionRequirement: ">=1.0.0"
+Manifests:
+  - Platform: {os: linux}
+    Artifacts:
+      - URI: s3://pdm-artifacts/edge/pump/20261126T090653/bundle.zip
+        Unarchive: ZIP
+        Digest: "94d637606d9460d012694409a09eac12f296a00d791fa2d1bdfe5be9a1636548"
+        Algorithm: SHA-256
+    Lifecycle:
+      Install: python3 -m pip install --user tflite-runtime==2.14.0 numpy
+      Run: python3 -m edge.tflite.edge_scorer {artifacts:decompressedPath}/bundle

@@ -1,0 +1,37 @@
+# Phase 6b: Apache Airflow 2.10 on your laptop (Docker Desktop), conducting the REAL AWS jobs.
+#   docker compose -f airflow_local/docker-compose.yml up -d     -> http://localhost:8080  (sravya / pdm12345)
+#   docker compose -f airflow_local/docker-compose.yml down      -> stop it (nothing on AWS changes)
+# One container runs: database setup -> your login -> scheduler (runs tasks) + webserver (the UI).
+# docker stop / docker start pdm-airflow keep the database; 'up -d' after editing this file starts a fresh one.
+# SQLite + SequentialExecutor: fine for one person, never for production (there: MWAA, or Airflow on
+# Kubernetes with Postgres and the Celery/Kubernetes executor).
+# Your AWS identity: your laptop's ~/.aws folder is mounted READ-ONLY and the profile "pdm" is used, exactly as
+# in PowerShell. Nothing secret is copied into the container or into this file.
+services:
+  airflow:
+    image: apache/airflow:2.10.5-python3.11
+    container_name: pdm-airflow
+    command: >
+      bash -c "airflow db migrate &&
+      (airflow users create --username sravya --password pdm12345 --firstname Sravya --lastname P
+      --role Admin --email sravya@example.com || true) &&
+      (airflow scheduler &) && exec airflow webserver --debug"
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__WEBSERVER__WEB_SERVER_MASTER_TIMEOUT: "600"
+      AIRFLOW__WEBSERVER__WEB_SERVER_WORKER_TIMEOUT: "600"
+      AWS_PROFILE: pdm
+      AWS_DEFAULT_REGION: ap-south-1
+      AWS_CONFIG_FILE: /home/airflow/.aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /home/airflow/.aws/credentials
+      AIRFLOW__OPENLINEAGE__NAMESPACE: pdm
+      AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "file", "log_file_path": "/opt/airflow/lineage/events.jsonl", "append": true}'
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./lineage:/opt/airflow/lineage
+      - ${USERPROFILE}/.aws:/home/airflow/.aws:ro
+    restart: unless-stopped

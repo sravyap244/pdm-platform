@@ -1,0 +1,34 @@
+# Lesson 2.4-2.5: ingestion
+paho-mqtt==2.1.0
+kafka-python==2.2.15
+# Lesson 3.2: Spark + Delta Lake (the table format for Bronze/Silver/Gold)
+pyspark==3.5.3
+delta-spark==3.2.1
+# Lesson 3.5-3.7: shared feature math (pandas inside Spark needs pyarrow) + online store
+pandas==2.2.3
+pyarrow==17.0.0
+redis==5.2.1
+# Lesson 4.7: data-quality suites
+great_expectations==1.10.0
+# Lesson 5: Delta tables from pandas (labels, SAP, history) without Spark
+deltalake==0.25.5
+# Lesson 6: EDA charts, statistics, the experiment model
+scikit-learn==1.5.2
+scipy==1.14.1
+matplotlib==3.9.2
+# Lesson 7: XGBoost for feature selection and the baseline model
+xgboost==2.1.3
+# Lesson 8: models, tuning, survival baselines, imbalance experiments, experiment tracking
+tensorflow-cpu==2.18.0
+optuna==4.1.0
+statsmodels==0.14.4
+lifelines==0.30.0
+imbalanced-learn==0.12.4
+mlflow-skinny==2.19.0
+pytest==8.3.4
+fastapi==0.115.6
+uvicorn==0.34.0
+httpx==0.28.1
+pyyaml==6.0.2
+duckdb==1.1.3
+python-hcl2==5.1.1

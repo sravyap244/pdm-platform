@@ -1,0 +1,7 @@
+# Copy to prod.tfvars (git-ignored). Secrets come from the CI secret store as TF_VAR_api_key /
+# TF_VAR_pagerduty_routing_key, never from this file.
+region          = "ap-south-1"
+api_image       = "<account>.dkr.ecr.ap-south-1.amazonaws.com/pdm-api:<git-sha>"
+certificate_arn = "arn:aws:acm:ap-south-1:<account>:certificate/<id>"
+allowed_cidrs   = ["10.0.0.0/8"]   # plant + office networks over VPN / Direct Connect, not the internet
+alarm_emails    = ["ml-oncall@example.com"]

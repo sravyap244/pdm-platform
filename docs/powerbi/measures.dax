@@ -1,0 +1,40 @@
+// Lesson 12.4: DAX measures for the PdM report. Tables come from the Athena views (or data/bi/*.csv locally):
+//   Alerts = v_alerts, Failures = v_failure_detection, Mix = v_maintenance_mix_monthly, Calendar = a date table
+// Relationships: Calendar[Date] 1-* Alerts[alert_date]; Calendar[Date] 1-* Failures[failure_date]
+// (add failure_date = DATEVALUE(Failures[failure_ts]) as a column). Mark Calendar as the date table.
+
+Alerts (High+) = CALCULATE ( COUNTROWS ( Alerts ), Alerts[severity] IN { "HIGH", "CRITICAL" } )
+
+True Alerts = CALCULATE ( [Alerts (High+)], Alerts[outcome] = "TRUE" )
+
+Decided Alerts = CALCULATE ( [Alerts (High+)], Alerts[outcome] IN { "TRUE", "FALSE" } )
+
+Precision = DIVIDE ( [True Alerts], [Decided Alerts] )            // blank, not 0, when nothing is decided
+
+Inconclusive Share = DIVIDE ( CALCULATE ( [Alerts (High+)], Alerts[outcome] = "INCONCLUSIVE" ), [Alerts (High+)] )
+
+Failures = COUNTROWS ( Failures )
+
+Detected Failures = CALCULATE ( COUNTROWS ( Failures ), Failures[detected] = 1 )
+
+Detection Rate = DIVIDE ( [Detected Failures], [Failures] )
+
+Median Lead Time (h) = MEDIANX ( FILTER ( Failures, Failures[detected] = 1 ), Failures[lead_time_h] )
+
+Alerts per Failure = DIVIDE ( [Alerts (High+)], [Failures] )      // alert-fatigue watch: ours is 16-37
+
+Breakdowns = SUM ( Mix[breakdowns] )
+
+Predictive Orders = SUM ( Mix[predictive] )
+
+Predictive Share = DIVIDE ( [Predictive Orders], [Predictive Orders] + [Breakdowns] + SUM ( Mix[preventive] ) )
+
+Breakdown Repair Hours = SUM ( Mix[breakdown_repair_h] )
+
+Precision vs Last Month =
+VAR cur = [Precision]
+VAR prev = CALCULATE ( [Precision], DATEADD ( Calendar[Date], -1, MONTH ) )
+RETURN IF ( NOT ISBLANK ( prev ), cur - prev )
+
+Precision Status =                                                  // for conditional colour on the KPI card
+SWITCH ( TRUE (), ISBLANK ( [Precision] ), "No data", [Precision] >= 0.8, "Good", [Precision] >= 0.6, "Watch", "Act" )

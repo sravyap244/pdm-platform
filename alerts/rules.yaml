@@ -1,0 +1,46 @@
+# Lesson 11.2: alert RULES. Models give numbers; rules turn numbers into actions people agreed on.
+# Changed by pull request and reviewed by the maintenance lead (not by whoever trained the model).
+# Evaluated top to bottom; every matching rule fires (dedup below keeps one open alert per machine + rule).
+version: 3
+
+suppress:                       # no alert at all in these situations
+  - when: machine_state == "idle"                 # idle minutes are not scored (7.6), never alarm on them
+  - when: in_planned_maintenance                  # SAP says a planned order is running on this machine
+  - when: imputed_share > 0.5                     # half the inputs are defaults: a data problem, not a fault
+
+rules:
+  - id: rul_critical
+    when: rul_p10 is not None and rul_p10 < 12
+    severity: CRITICAL
+    action: "Failure possible within 12 h. Stop at the next safe point and inspect."
+  - id: rul_plan
+    when: rul_p10 is not None and 12 <= rul_p10 < 48
+    severity: HIGH
+    action: "Plan the repair within 2 days (work order created)."
+  - id: anomaly_persistent
+    when: anomaly_streak >= 3 and anomaly_score >= 1.5
+    severity: HIGH
+    action: "Unusual behaviour for 15+ minutes. Inspect at the next round."
+  - id: anomaly_watch
+    when: anomaly_streak >= 3 and anomaly_score < 1.5
+    severity: MEDIUM
+    action: "Slightly unusual. Watch on the dashboard."
+  - id: data_quality
+    when: imputed_share > 0.5
+    severity: LOW
+    action: "Sensor data missing. Check the sensor / edge gateway."
+    ignore_suppress: true       # this one is ABOUT the missing data, so it must not be suppressed by it
+
+dedup:
+  window_hours: 6               # same machine + same rule within 6 h -> update the open alert, no new one
+  escalate_only: true           # a MEDIUM that becomes HIGH opens a new alert; the reverse does not
+cooldown_after_false_alarm_hours: 24   # technician said "no fault found": that rule stays quiet 24 h on that machine
+confirmed_hold_hours: 168              # technician CONFIRMED the fault (work order open): no new alert of the same or
+                                       # lower severity on that machine for 7 days; only an escalation gets through.
+                                       # Lesson 13.4: without it, a 3-day degradation produced 16-37 alerts per failure.
+
+routing:                        # where each severity goes (alerts/dispatch.py)
+  CRITICAL: [pagerduty, eventbridge, sap_work_order]
+  HIGH: [eventbridge, sap_work_order]
+  MEDIUM: [eventbridge]
+  LOW: [eventbridge]

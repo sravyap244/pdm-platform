@@ -1,0 +1,80 @@
+# Lesson 12.3: CD. A release = a git tag v*. Steps, each gating the next:
+#   build    image tagged with the git sha (immutable: never "latest"), pushed to ECR, scanned for CVEs
+#   dev      terraform plan + apply with the new image, then the smoke test against dev
+#   prod     waits for MANUAL APPROVAL (GitHub environment "production": the ML lead + the plant's IT owner),
+#            then plan + apply, then the smoke test against prod. ECS's deployment circuit breaker rolls the
+#            service back by itself if new tasks never become healthy.
+# AWS access: GitHub OIDC -> an IAM role per environment. No AWS keys stored anywhere.
+# Models are NOT deployed here: they are promoted in the registry (Module 10) and the API reloads them.
+name: cd-prod
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  id-token: write
+  contents: read
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPO: pdm-api
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.img.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_SHARED }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - id: img
+        run: |
+          IMAGE=${{ steps.ecr.outputs.registry }}/$ECR_REPO:${GITHUB_SHA::12}
+          docker build -f serving/Dockerfile -t $IMAGE .
+          docker push $IMAGE
+          echo "image=$IMAGE" >> $GITHUB_OUTPUT
+      - name: wait for the ECR vulnerability scan; fail on CRITICAL
+        run: |
+          aws ecr wait image-scan-complete --repository-name $ECR_REPO --image-id imageTag=${GITHUB_SHA::12}
+          n=$(aws ecr describe-image-scan-findings --repository-name $ECR_REPO --image-id imageTag=${GITHUB_SHA::12} \
+              --query 'imageScanFindings.findingSeverityCounts.CRITICAL' --output text)
+          [ "$n" = "None" ] || [ "$n" = "0" ]
+  deploy:
+    needs: build
+    strategy:
+      max-parallel: 1
+      matrix:
+        env: [dev, prod]
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.env == 'prod' && 'production' || 'development' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ matrix.env == 'prod' && vars.AWS_ROLE_PROD || vars.AWS_ROLE_DEV }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: terraform apply
+        working-directory: infra/terraform/envs/${{ matrix.env }}
+        env:
+          TF_VAR_api_image: ${{ needs.build.outputs.image }}
+          TF_VAR_api_key: ${{ secrets.PDM_API_KEY }}
+          TF_VAR_pagerduty_routing_key: ${{ secrets.PAGERDUTY_ROUTING_KEY }}
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -var-file=${{ matrix.env }}.tfvars -out=plan.bin
+          terraform apply -input=false plan.bin
+          echo "API_URL=$(terraform output -raw api_url)" >> $GITHUB_ENV
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: smoke test
+        env:
+          PDM_API_KEY: ${{ secrets.PDM_API_KEY }}
+        run: |
+          pip install httpx==0.28.1
+          python -m scripts.smoke_test "$API_URL"

@@ -1,0 +1,22 @@
+# Local stand-ins for the AWS services:
+#   mosquitto = AWS IoT Core (2.4)   kafka = Amazon MSK (2.5)   redis = ElastiCache (3.7)
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: pdm-mosquitto
+    ports:
+      - "1883:1883"            # MQTT port: edge boxes connect here
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  kafka:
+    image: apache/kafka:3.9.0  # one broker in KRaft mode (no ZooKeeper needed)
+    container_name: pdm-kafka
+    ports:
+      - "9092:9092"            # Kafka port: the bridge and Spark connect here
+
+  redis:
+    image: redis:7
+    container_name: pdm-redis
+    ports:
+      - "6379:6379"            # online feature store: the API reads the latest minutes here

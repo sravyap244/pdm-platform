@@ -1,0 +1,11 @@
+# Only what the API needs (smaller image, fewer CVEs): no Spark, no Kafka, no training libraries.
+fastapi==0.115.6
+uvicorn==0.34.0
+pydantic>=2,<3
+pyyaml==6.0.2
+numpy<2.1
+pandas==2.2.3
+pyarrow==17.0.0
+deltalake==0.25.5
+scikit-learn==1.5.2
+tensorflow-cpu==2.18.0

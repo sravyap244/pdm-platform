@@ -1,0 +1,49 @@
+# Phase 8 (Lesson 12.3): CI. Runs on every push and every pull request. Needs NO AWS access.
+#  checks     compile everything, feature contracts unchanged, unit tests (no data, no TensorFlow: fast)
+#  terraform  format report + validate every layer you applied in infra/live (no AWS credentials needed)
+#  image      the API Docker image still builds (catches a file missing from requirements-serving.txt)
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: "install (light: no Spark, no TensorFlow)"
+        run: pip install pandas==2.2.3 pyarrow==17.0.0 numpy scipy==1.14.1 pytest==8.3.4 fastapi==0.115.6 httpx==0.28.1 pyyaml==6.0.2
+      - name: lint (compile everything)
+        run: python -m compileall -q alerts batch edge ingestion ml schemas scripts serving streaming tests aws_live
+      - name: feature contract unchanged
+        run: python -m scripts.check_contract_hash
+      - name: unit tests
+        run: python -m pytest tests/mlops tests/serving -q
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: format report (does not fail the build)
+        run: terraform fmt -recursive -diff infra/live || true
+      - name: validate every layer
+        run: |
+          # terraform.tfvars is never in Git (your e-mail); some layers read it, so CI uses a stand-in
+          echo 'alert_email = "ci@example.com"' > infra/live/00-bootstrap/terraform.tfvars
+          for d in infra/live/*/; do
+            echo "== $d"
+            terraform -chdir=$d init -backend=false -input=false > /dev/null
+            terraform -chdir=$d validate
+          done
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f serving/Dockerfile -t pdm-api:ci .

@@ -11,8 +11,9 @@ SHOP = {
 }
 
 
-def make_envelope(machine, reading):
-    """One reading -> one envelope: WHO sent it, WHEN, in WHICH format, plus the reading itself."""
+def make_envelope(machine, reading, seq=None):
+    """One reading -> one envelope: WHO sent it, WHEN, in WHICH format, plus the reading itself.
+    seq = this machine's message counter (0, 1, 2, ...), so the cloud can spot gaps and order (Lesson 2.2)."""
     return {
         "schema_version": SCHEMA_VERSION,                 # which envelope format this is
         "event_id": str(uuid.uuid4()),                    # a unique id for this one message
@@ -22,5 +23,6 @@ def make_envelope(machine, reading):
         "equipment_id": machine.equipment_id,             # which machine
         "equipment_type": machine.family,                 # which family (tells the cloud which contract)
         "ts_device": machine.clock.isoformat(timespec="milliseconds"),  # when it was measured (UTC)
+        "seq": seq,                                       # per-machine counter: gaps = lost, repeats = duplicates
         "payload": json.dumps(reading),                   # the reading itself, as text
     }
