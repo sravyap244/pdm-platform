@@ -1,3 +1,5 @@
+![ci](https://github.com/sravyap244/pdm-platform/actions/workflows/ci.yml/badge.svg)
+
 # pdm-platform
 
 Enterprise Predictive Maintenance platform, built step by step: simulated factory machines ->
