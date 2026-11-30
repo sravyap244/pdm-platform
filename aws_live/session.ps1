@@ -9,7 +9,7 @@ $env:AWS_PROFILE = "pdm"
 $Region = "ap-south-1"
 $Root = Split-Path -Parent $PSScriptRoot
 $Acct = (aws sts get-caller-identity --query Account --output text).Trim()
-$Layers = @{ "foundation" = "01-foundation"; "1" = "01-stream"; "2" = "02-lake"; "3" = "03-sap"; "4" = "04-ml"; "5" = "05-serve"; "6" = "06-ops" }
+$Layers = @{ "foundation" = "01-foundation"; "1" = "01-stream"; "2" = "02-lake"; "3" = "03-sap"; "4" = "04-ml"; "5" = "05-serve"; "6" = "06-ops"; "8" = "08-cicd" }
 
 function Init-Layer($name) {
     $dir = Join-Path $Root "infra\live\$name"

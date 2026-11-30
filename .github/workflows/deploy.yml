@@ -1,0 +1,41 @@
+# Phase 8: CD. When the Glue job scripts change on main (or you press "Run workflow"):
+#   test first, then log in to AWS with OIDC (no stored key) and upload the scripts the Glue jobs run.
+#   The next nightly run of pdm-labels / pdm-drift uses the new code.
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths: ["aws_live/glue_labels.py", "aws_live/glue_drift.py"]
+  workflow_dispatch:
+permissions:
+  id-token: write      # allows the workflow to ask GitHub for an OIDC token
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m py_compile aws_live/glue_labels.py aws_live/glue_drift.py
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: who am I (no keys were stored anywhere)
+        run: aws sts get-caller-identity
+      - name: upload the Glue scripts
+        run: |
+          for f in glue_labels.py glue_drift.py; do
+            aws s3 cp aws_live/$f s3://${{ vars.ARTIFACTS_BUCKET }}/code/$f
+          done
+      - name: check the jobs point at them
+        run: |
+          aws glue get-job --job-name pdm-labels --query Job.Command.ScriptLocation --output text
+          aws glue get-job --job-name pdm-drift  --query Job.Command.ScriptLocation --output text
